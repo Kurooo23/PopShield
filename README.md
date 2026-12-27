@@ -9,7 +9,7 @@
 
 **PopShield** adalah ekstensi browser Manifest V3 lintas platform untuk memblokir pop-up tab, redirect iklan (`window.open`, klik bayangan / clickjacking, pop-under), overlay modal, dan pengunci scroll halaman secara otomatis di desktop maupun perangkat mobile.
 
-> Sebelumnya dikenal sebagai *TutupPaksa*. Folder ikon di `icons/` masih menggunakan ikon geometris placeholder yang dapat diganti sesuai kebutuhan.
+> Folder ikon di `icons/` masih menggunakan ikon geometris placeholder yang dapat diganti sesuai kebutuhan.
 
 ## Fitur Utama
 
@@ -24,7 +24,7 @@
 
 | Versi | Tanggal | Ringkasan |
 | --- | --- | --- |
-| **v1.0.0** | 2026-12-27 | Rilis perdana dengan nama baru **PopShield** (sebelumnya TutupPaksa), pemblokiran tab/redirect/overlay/scroll-lock, mode tab tunggal, element zapper, dan build paket Chromium & Firefox. |
+| **v1.0.0** | 2026-12-27 | Rilis perdana **PopShield**, pemblokiran tab/redirect/overlay/scroll-lock, mode tab tunggal, element zapper, dan build paket Chromium & Firefox. |
 
 ## Build Paket Ekstensi
 
