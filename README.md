@@ -1,15 +1,13 @@
 # PopShield
 
-![Version](https://img.shields.io/badge/version-1.0.0-B91C1C)
+![Version](https://img.shields.io/badge/version-1.0.1-B91C1C)
 ![Manifest](https://img.shields.io/badge/manifest-v3-2563EB)
 ![Platform](https://img.shields.io/badge/browser-Chromium%20%7C%20Firefox%20%7C%20Safari-16A34A)
 ![License](https://img.shields.io/badge/license-MIT-0EA5E9)
 
-**Versi Saat Ini:** `v1.0.0`
+**Versi Saat Ini:** `v1.0.1`
 
 **PopShield** adalah ekstensi browser Manifest V3 lintas platform untuk memblokir pop-up tab, redirect iklan (`window.open`, klik bayangan / clickjacking, pop-under), overlay modal, dan pengunci scroll halaman secara otomatis di desktop maupun perangkat mobile.
-
-> Folder ikon di `icons/` masih menggunakan ikon geometris placeholder yang dapat diganti sesuai kebutuhan.
 
 ## Fitur Utama
 
@@ -24,6 +22,7 @@
 
 | Versi | Tanggal | Ringkasan |
 | --- | --- | --- |
+| **v1.0.1** | 2026-12-27 | Pembaruan ikon ekstensi ke desain vektor baru (`icon.svg` + PNG 16/32/48/128 px), penambahan lisensi MIT, dan perapihan README. |
 | **v1.0.0** | 2026-12-27 | Rilis perdana **PopShield**, pemblokiran tab/redirect/overlay/scroll-lock, mode tab tunggal, element zapper, dan build paket Chromium & Firefox. |
 
 ## Build Paket Ekstensi
