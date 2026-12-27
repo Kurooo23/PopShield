@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const EXT_DIR = path.resolve('e:/Projek/roblox/tutup-paksa-extension');
+const EXT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BROWSER_PATH = fs.existsSync('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe')
   ? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
   : 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
