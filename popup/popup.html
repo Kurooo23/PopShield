@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PopShield - Pemblokir Pop-up</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" width="28" height="28" alt="" class="brand-mark">
+        <div class="brand-copy">
+          <h1>PopShield</h1>
+          <p class="brand-sub">Pemblokir pop-up &amp; overlay</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button
+          type="button"
+          id="theme-toggle"
+          class="btn-icon"
+          aria-label="Ubah tema tampilan"
+          aria-pressed="false"
+          title="Ubah tema terang atau gelap"
+        >
+          <span id="theme-label" class="theme-text">Gelap</span>
+        </button>
+        <button
+          type="button"
+          id="master-toggle"
+          class="btn-master"
+          aria-pressed="true"
+        >
+          <span id="master-dot" class="status-dot is-on" aria-hidden="true"></span>
+          <span id="master-text">Aktif</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="app-main">
+      <div id="loading-state" class="state-box" role="status" aria-live="polite">
+        <p>Memuat pengaturan dan status tab...</p>
+      </div>
+
+      <div id="error-state" class="state-box state-error" role="alert" hidden>
+        <p id="error-message">Gagal membaca status tab atau penyimpanan browser.</p>
+        <button type="button" id="retry-btn" class="btn-secondary">Coba Lagi</button>
+      </div>
+
+      <div id="app-body" hidden>
+        <section class="site-card" aria-labelledby="site-heading">
+          <div class="site-top">
+            <div>
+              <h2 id="site-heading" class="section-label">Situs Saat Ini</h2>
+              <p id="current-host" class="host-name">Memeriksa...</p>
+            </div>
+            <div class="stat-pill" aria-label="Jumlah pop-up diblokir">
+              <span class="stat-value" id="tab-blocked-count">0</span>
+              <span class="stat-caption">di tab ini</span>
+            </div>
+          </div>
+
+          <p id="site-status-note" class="site-note">Perlindungan berjalan normal di halaman ini.</p>
+
+          <div class="site-actions">
+            <button type="button" id="whitelist-site-btn" class="btn-primary">
+              Jeda di Situs Ini
+            </button>
+            <button type="button" id="allow-once-btn" class="btn-secondary">
+              Izinkan 1x (15 dtk)
+            </button>
+          </div>
+        </section>
+
+        <nav class="tab-bar" role="tablist" aria-label="Menu PopShield">
+          <button
+            type="button"
+            role="tab"
+            id="tab-controls"
+            class="tab-btn is-selected"
+            aria-selected="true"
+            aria-controls="panel-controls"
+          >
+            Kontrol
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-rules"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-rules"
+            tabindex="-1"
+          >
+            Riwayat &amp; Daftar
+          </button>
+        </nav>
+
+        <section
+          id="panel-controls"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-controls"
+        >
+          <div class="panel-group">
+            <h2 class="section-label">Perlindungan Otomatis</h2>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <label for="opt-block-tabs" class="toggle-title">Blokir Tab &amp; Redirect Pop-up</label>
+                <p class="toggle-desc">Mencegah window.open, klik bayangan, dan tab iklan liar.</p>
+              </div>
+              <input type="checkbox" id="opt-block-tabs" class="switch-input">
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <label for="opt-block-overlays" class="toggle-title">Hapus Overlay &amp; Buka Scroll</label>
+                <p class="toggle-desc">Menghapus modal iklan, backdrop gelap, dan kunci scroll halaman.</p>
+              </div>
+              <input type="checkbox" id="opt-block-overlays" class="switch-input">
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <label for="opt-single-tab" class="toggle-title">Kunci Tab Tunggal (Ketat)</label>
+                <p class="toggle-desc">Blokir semua tab baru dari situs ini, cocok untuk situs streaming atau unduhan.</p>
+              </div>
+              <input type="checkbox" id="opt-single-tab" class="switch-input">
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <label for="opt-allow-auth" class="toggle-title">Izinkan Pop-up Login &amp; Bayar</label>
+                <p class="toggle-desc">Tetap izinkan jendela login Google, Microsoft, atau pembayaran.</p>
+              </div>
+              <input type="checkbox" id="opt-allow-auth" class="switch-input">
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h2 class="section-label">Tindakan Cepat Halaman</h2>
+            <div class="action-stack">
+              <button type="button" id="cleanup-now-btn" class="btn-secondary btn-full">
+                Bersihkan Layar Sekarang
+              </button>
+              <button type="button" id="start-zapper-btn" class="btn-secondary btn-full">
+                Pilih &amp; Hapus Pop-up Manual
+              </button>
+            </div>
+            <p id="action-feedback" class="feedback-text" role="status" aria-live="polite" hidden></p>
+          </div>
+        </section>
+
+        <section
+          id="panel-rules"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-rules"
+          hidden
+        >
+          <div class="summary-strip">
+            <div class="summary-item">
+              <span class="summary-num" id="stat-total">0</span>
+              <span class="summary-label">Total diblokir</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-num" id="stat-tabs">0</span>
+              <span class="summary-label">Tab pop-up</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-num" id="stat-overlays">0</span>
+              <span class="summary-label">Overlay</span>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h2 class="section-label">Situs Dikecualikan (Whitelist)</h2>
+            <form id="whitelist-form" class="inline-form" novalidate>
+              <label for="whitelist-input" class="sr-only">Tambah domain ke pengecualian</label>
+              <input
+                type="text"
+                id="whitelist-input"
+                class="text-input"
+                placeholder="contoh: bankmandiri.co.id"
+                autocomplete="off"
+                inputmode="url"
+              >
+              <button type="submit" class="btn-primary btn-compact">Tambah</button>
+            </form>
+            <p id="whitelist-error" class="field-error" role="alert" hidden></p>
+            <ul id="whitelist-list" class="item-list"></ul>
+            <p id="whitelist-empty" class="empty-note">
+              Belum ada situs dikecualikan. Gunakan tombol di atas jika ada situs tepercaya yang butuh pop-up.
+            </p>
+          </div>
+
+          <div class="panel-group">
+            <h2 class="section-label">Aturan Elemen Manual</h2>
+            <ul id="selector-list" class="item-list"></ul>
+            <p id="selector-empty" class="empty-note">
+              Belum ada elemen yang dihapus manual di situs ini.
+            </p>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-header">
+              <h2 class="section-label">Aktivitas Blokir Terbaru</h2>
+              <button type="button" id="clear-logs-btn" class="btn-link">Hapus Riwayat</button>
+            </div>
+            <ul id="log-list" class="log-list"></ul>
+            <p id="log-empty" class="empty-note">
+              Belum ada pop-up yang diblokir. Buka halaman web untuk melihat catatan blokir di sini.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

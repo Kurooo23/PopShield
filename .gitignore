@@ -1,0 +1,17 @@
+# Build artifacts
+dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Logs & temp
+*.log
+npm-debug.log*
