@@ -3,6 +3,7 @@
 ![Version](https://img.shields.io/badge/version-1.0.0-B91C1C)
 ![Manifest](https://img.shields.io/badge/manifest-v3-2563EB)
 ![Platform](https://img.shields.io/badge/browser-Chromium%20%7C%20Firefox%20%7C%20Safari-16A34A)
+![License](https://img.shields.io/badge/license-MIT-0EA5E9)
 
 **Versi Saat Ini:** `v1.0.0`
 
@@ -88,3 +89,7 @@ Output build yang dihasilkan:
 ```bash
 node tests/e2e_verify.mjs
 ```
+
+## Lisensi
+
+Proyek ini dirilis di bawah lisensi [MIT](LICENSE).
