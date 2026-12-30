@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PopShield - Pemblokir Pop-up",
   "short_name": "PopShield",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Blokir pop-up tab, redirect iklan, overlay modal, dan pengunci scroll secara otomatis di berbagai situs.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -37,6 +37,17 @@
       "matches": ["<all_urls>"],
       "js": ["src/content.js"],
       "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://*.spotify.com/*"
+      ],
+      "js": ["src/media-shield.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
       "all_frames": true
     }
   ],

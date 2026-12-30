@@ -1,11 +1,11 @@
 # PopShield
 
-![Version](https://img.shields.io/badge/version-1.1.0-B91C1C)
+![Version](https://img.shields.io/badge/version-1.1.1-B91C1C)
 ![Manifest](https://img.shields.io/badge/manifest-v3-2563EB)
 ![Platform](https://img.shields.io/badge/browser-Chromium%20%7C%20Firefox%20%7C%20Safari-16A34A)
 ![License](https://img.shields.io/badge/license-MIT-0EA5E9)
 
-**Versi Saat Ini:** `v1.1.0`
+**Versi Saat Ini:** `v1.1.1`
 
 **PopShield** adalah ekstensi browser Manifest V3 lintas platform untuk memblokir iklan jaringan, pelacak, telemetri, iklan media/feed, pop-up tab, redirect iklan (`window.open`, klik bayangan / clickjacking, pop-under), overlay modal, dan pengunci scroll halaman secara otomatis di desktop maupun perangkat mobile.
 
@@ -24,6 +24,7 @@
 
 | Versi | Tanggal | Ringkasan |
 | --- | --- | --- |
+| **v1.1.1** | 2026-12-30 | Perbaikan YouTube ad blocking: injeksi sinkron `world: "MAIN"` di `document_start`, dukungan XHR `/youtubei/v1/` pruning, deteksi tombol *Lewati*/*Skip* UI terbaru beserta klik penuh & overlay iklan statis, serta blokir path `google.com/pagead/` dan `google.co.id/pagead/`. |
 | **v1.1.0** | 2026-12-30 | Menambahkan pemblokir jaringan MV3 (`declarativeNetRequest`, 3.715+ domain, skor 100% di `superadblocktest.com`), scriptlet `media-shield.js` untuk YouTube & Spotify Web, filter kosmetik & deteksi postingan bersponsor, serta toggle terpisah di popup. |
 | **v1.0.1** | 2026-12-27 | Pembaruan ikon ekstensi ke desain vektor baru (`icon.svg` + PNG 16/32/48/128 px), penambahan lisensi MIT, dan perapihan README. |
 | **v1.0.0** | 2026-12-27 | Rilis perdana **PopShield**, pemblokiran tab/redirect/overlay/scroll-lock, mode tab tunggal, element zapper, dan build paket Chromium & Firefox. |

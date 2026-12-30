@@ -270,6 +270,8 @@ PATH_RULES = [
     "||youtube.com/ptracking",
     "||youtube.com/get_midroll_info",
     "||youtube.com/youtubei/v1/player/ad_break",
+    "||google.com/pagead/",
+    "||google.co.id/pagead/",
     "||spclient.wg.spotify.com/ads/",
     "||spclient.wg.spotify.com/ad-logic/",
     "||spclient.wg.spotify.com/gabo-receiver-service/",

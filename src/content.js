@@ -62,6 +62,7 @@
     'ytd-promoted-video-renderer',
     'ytd-compact-promoted-video-renderer',
     'ytd-display-ad-renderer',
+    'ytd-companion-slot-renderer',
     'ytd-action-companion-ad-renderer',
     'ytd-brand-video-shelf-renderer',
     'ytd-player-legacy-desktop-watch-ads-renderer',
