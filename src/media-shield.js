@@ -94,7 +94,7 @@
     return false;
   }
 
-  function pruneYouTubeObject(root, depth = 0, budget = { left: 1200 }) {
+  function pruneYouTubeObject(root, depth = 0, budget = { left: 2500 }) {
     if (!root || typeof root !== 'object' || depth > 14 || budget.left <= 0) {
       return 0;
     }
@@ -120,7 +120,10 @@
       'playabilityStatus' in root ||
       'adPlacements' in root ||
       'adSlots' in root ||
-      'playerAds' in root
+      'playerAds' in root ||
+      'adBreakHeartbeatParams' in root ||
+      'adBreaks' in root ||
+      'adBreakParams' in root
     );
 
     if (looksLikePlayer) {
@@ -135,20 +138,18 @@
           }
         }
       }
-      // Also disable server-side ad interstitial cue markers if present
-      if (root.playerResponse && typeof root.playerResponse === 'object') {
-        removed += pruneYouTubeObject(root.playerResponse, depth + 1, budget);
-      }
     }
 
-    if (depth <= 10) {
+    if (depth <= 11) {
       for (const key of [
-        'contents', 'twoColumnBrowseResultsRenderer', 'twoColumnSearchResultsRenderer',
-        'twoColumnWatchNextResults', 'richGridRenderer', 'sectionListRenderer',
-        'itemSectionRenderer', 'primaryContents', 'secondaryResults', 'results',
-        'tabs', 'tabRenderer', 'content', 'secondary', 'engagementPanels',
-        'playerOverlays', 'frameworkUpdates', 'onResponseReceivedActions',
-        'onResponseReceivedEndpoints', 'appendContinuationItemsAction', 'continuationItems'
+        'playerResponse', 'response', 'contents', 'twoColumnBrowseResultsRenderer',
+        'twoColumnSearchResultsRenderer', 'twoColumnWatchNextResults',
+        'richGridRenderer', 'sectionListRenderer', 'itemSectionRenderer',
+        'primaryContents', 'secondaryResults', 'results', 'tabs', 'tabRenderer',
+        'content', 'secondary', 'engagementPanels', 'playerOverlays',
+        'frameworkUpdates', 'entityBatchUpdate', 'mutations', 'payload',
+        'auxiliaryUi', 'onResponseReceivedActions', 'onResponseReceivedEndpoints',
+        'appendContinuationItemsAction', 'continuationItems'
       ]) {
         if (key in root && root[key] && typeof root[key] === 'object') {
           removed += pruneYouTubeObject(root[key], depth + 1, budget);
@@ -159,7 +160,34 @@
     return removed;
   }
 
+  function shouldInspectYtPayload(data) {
+    if (!data || typeof data !== 'object') return false;
+    if (Array.isArray(data)) {
+      if (data.length === 0 || data.length > 25) return false;
+      return data.some((item) => shouldInspectYtPayload(item));
+    }
+    return (
+      'adPlacements' in data ||
+      'playerAds' in data ||
+      'adSlots' in data ||
+      'adBreakHeartbeatParams' in data ||
+      'adBreaks' in data ||
+      'adBreakParams' in data ||
+      'videoDetails' in data ||
+      'playerResponse' in data ||
+      'response' in data ||
+      'contents' in data ||
+      'onResponseReceivedActions' in data ||
+      'onResponseReceivedEndpoints' in data
+    );
+  }
+
   function installYouTubeShield() {
+    // Signal ad status OK immediately so YouTube doesn't enter fallback/anti-adblock mode
+    try {
+      window.google_ad_status = 1;
+    } catch {}
+
     // 1. Prune SSR ytInitialPlayerResponse & ytInitialData assignments
     for (const globalKey of ['ytInitialPlayerResponse', 'ytInitialData']) {
       try {
@@ -187,29 +215,43 @@
       }
     }
 
-    // 2. Prune JSON.parse outputs containing YouTube player ad payloads
+    // 2. Prune JSON.parse outputs containing YouTube player ad payloads (objects & arrays)
     const nativeJsonParse = JSON.parse;
     JSON.parse = function popShieldJsonParse(text, reviver) {
       const parsed = nativeJsonParse.call(this, text, reviver);
-      if (isEnabled() && parsed && typeof parsed === 'object') {
-        if ('adPlacements' in parsed || 'playerAds' in parsed || 'adSlots' in parsed || 'videoDetails' in parsed) {
-          const count = pruneYouTubeObject(parsed);
-          if (count > 0) emitMediaBlock('YouTube player ad response dibersihkan');
-        }
+      if (isEnabled() && shouldInspectYtPayload(parsed)) {
+        const count = pruneYouTubeObject(parsed);
+        if (count > 0) emitMediaBlock('YouTube player ad response dibersihkan');
       }
       return parsed;
     };
 
-    // 3. Prune fetch Response.prototype.json() outputs containing YouTube player ads
+    // 2b. Neutralize /youtubei/v1/player/ad_break fetches cleanly with empty 200 JSON
+    if (typeof window.fetch === 'function') {
+      const nativeFetch = window.fetch;
+      window.fetch = function popShieldFetch(input, init) {
+        if (isEnabled()) {
+          const url = typeof input === 'string' ? input : (input?.url || '');
+          if (/\/youtubei\/v1\/player\/ad_break\b/i.test(url)) {
+            emitMediaBlock('YouTube ad_break dinetralkan');
+            return Promise.resolve(new Response('{}', {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            }));
+          }
+        }
+        return nativeFetch.apply(this, arguments);
+      };
+    }
+
+    // 3. Prune fetch Response.prototype.json() outputs containing YouTube player ads (objects & arrays)
     if (window.Response && typeof window.Response.prototype.json === 'function') {
       const nativeResJson = window.Response.prototype.json;
       window.Response.prototype.json = function popShieldResponseJson() {
         return nativeResJson.call(this).then((data) => {
-          if (isEnabled() && data && typeof data === 'object') {
-            if ('adPlacements' in data || 'playerAds' in data || 'adSlots' in data || 'contents' in data || 'onResponseReceivedActions' in data) {
-              const count = pruneYouTubeObject(data);
-              if (count > 0) emitMediaBlock('YouTube API ad response dibersihkan');
-            }
+          if (isEnabled() && shouldInspectYtPayload(data)) {
+            const count = pruneYouTubeObject(data);
+            if (count > 0) emitMediaBlock('YouTube API ad response dibersihkan');
           }
           return data;
         });
@@ -261,10 +303,25 @@
       }
     }
 
-    // 4. Fallback ad guard: skip, mute, and fast-forward residual video/card ads safely
+    // 4. Fallback ad guard: skip, mute, fast-forward, and one-shot recover stubborn ads
     let adActive = false;
+    let adStartedAt = 0;
+    let adSkipAttempts = 0;
     let savedMuted = false;
     let savedRate = 1;
+    let lastMainVideoTime = 0;
+    let lastMainVideoId = '';
+    const lastRecoveryByVideo = new Map();
+
+    function getCurrentWatchVideoId() {
+      try {
+        const u = new URL(window.location.href);
+        if (u.pathname === '/watch') {
+          return u.searchParams.get('v') || '';
+        }
+      } catch {}
+      return '';
+    }
 
     function isVisibleElement(el) {
       if (!el) return false;
@@ -275,11 +332,16 @@
       return el.offsetParent !== null;
     }
 
-    function clickElementFull(el) {
+    function clickSkipSmart(el, attempt) {
       if (!el) return;
+      if (attempt === 0 && typeof el.click === 'function') {
+        el.click();
+        return;
+      }
+      const EventCtor = window.PointerEvent || window.MouseEvent;
       for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
         try {
-          el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+          el.dispatchEvent(new EventCtor(type, { bubbles: true, cancelable: true, view: window }));
         } catch {}
       }
       if (typeof el.click === 'function') el.click();
@@ -313,32 +375,55 @@
             video.playbackRate = savedRate;
           } catch {}
           adActive = false;
+          adStartedAt = 0;
+          adSkipAttempts = 0;
         }
         return;
       }
 
-      // Check inline ytplayer fallback payloads if populated
+      // Prune inline ytplayer fallback payloads and live playerResponse in-place
       try {
         const rawResp = window.ytplayer?.config?.args?.raw_player_response;
         if (rawResp && typeof rawResp === 'object') pruneYouTubeObject(rawResp);
         const bootResp = window.ytplayer?.bootstrapPlayerResponse;
         if (bootResp && typeof bootResp === 'object') pruneYouTubeObject(bootResp);
+        const livePr = typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null;
+        if (livePr && typeof livePr === 'object') pruneYouTubeObject(livePr);
       } catch {}
 
       const overlayEl = player.querySelector(
         '.ytp-ad-player-overlay-layout, .ytp-ad-survey-player-overlay, .ytp-visit-advertiser-link'
       );
       const hasVisibleAdOverlay = Boolean(overlayEl && isVisibleElement(overlayEl));
+      let adStateVal = -1;
+      try {
+        if (typeof player.getAdState === 'function') adStateVal = player.getAdState();
+      } catch {}
       const isAdClassActive =
         player.classList.contains('ad-showing') ||
-        player.classList.contains('ad-interrupting');
+        player.classList.contains('ad-interrupting') ||
+        adStateVal === 1;
       const isAdShowing = isAdClassActive || hasVisibleAdOverlay;
+
+      const watchId = getCurrentWatchVideoId();
+      if (!isAdShowing && video && Number.isFinite(video.duration) && video.duration > 0) {
+        if (watchId) {
+          if (watchId !== lastMainVideoId) {
+            lastMainVideoId = watchId;
+            lastMainVideoTime = 0;
+          }
+          if (Number.isFinite(video.currentTime) && video.currentTime >= 0) {
+            lastMainVideoTime = video.currentTime;
+          }
+        }
+      }
 
       // Click visible skip buttons immediately (works on video ads & static/end-card ads)
       const skipBtn = isAdShowing ? findSkipButton(player) : null;
       if (skipBtn && isVisibleElement(skipBtn)) {
         try {
-          clickElementFull(skipBtn);
+          clickSkipSmart(skipBtn, adSkipAttempts);
+          adSkipAttempts += 1;
           emitMediaBlock('Tombol lewati iklan YouTube ditekan');
         } catch {}
       }
@@ -347,7 +432,7 @@
       const closeOverlayBtn = document.querySelector('.ytp-ad-overlay-close-button');
       if (closeOverlayBtn && isVisibleElement(closeOverlayBtn)) {
         try {
-          clickElementFull(closeOverlayBtn);
+          clickSkipSmart(closeOverlayBtn, 0);
         } catch {}
       }
 
@@ -358,23 +443,53 @@
             ? video.playbackRate
             : 1;
           adActive = true;
+          adStartedAt = Date.now();
+          adSkipAttempts = 0;
           emitMediaBlock('Iklan video YouTube dipercepat & dibisukan');
         }
         try {
           if (!video.muted) video.muted = true;
           if (isAdClassActive) {
             video.playbackRate = 16;
-            if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.1) {
-              video.currentTime = Math.max(0, video.duration - 0.05);
+            if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration) {
+              video.currentTime = video.duration;
+              if (video.paused && typeof video.play === 'function') {
+                video.play().catch(() => {});
+              }
             }
           }
         } catch {}
+
+        // If YouTube blocks synthetic skip clicks (isTrusted gate) and ad card stays stuck >= 1.2s,
+        // reload the main video in-place once (max once per 30s per videoId) with clean pruned payload.
+        if (
+          watchId &&
+          Date.now() - adStartedAt >= 1200 &&
+          typeof player.loadVideoById === 'function'
+        ) {
+          const lastRec = lastRecoveryByVideo.get(watchId) || 0;
+          if (Date.now() - lastRec >= 30000) {
+            lastRecoveryByVideo.set(watchId, Date.now());
+            const resumeAt = (watchId === lastMainVideoId) ? Math.max(0, Math.floor(lastMainVideoTime)) : 0;
+            try {
+              video.muted = savedMuted;
+              video.playbackRate = savedRate;
+              adActive = false;
+              adStartedAt = 0;
+              adSkipAttempts = 0;
+              player.loadVideoById(watchId, resumeAt);
+              emitMediaBlock('Iklan YouTube dilewati lewat pemulihan pemutar');
+            } catch {}
+          }
+        }
       } else if (adActive && video) {
         try {
           video.muted = savedMuted;
           video.playbackRate = savedRate;
         } catch {}
         adActive = false;
+        adStartedAt = 0;
+        adSkipAttempts = 0;
       }
     }
 

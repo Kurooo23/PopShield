@@ -370,6 +370,22 @@ def main() -> None:
         })
         rule_id += 1
 
+    # Stub YouTube's ad_status.js probe so player doesn't trigger fallback/anti-adblock ads
+    rules.append({
+        "id": rule_id,
+        "priority": 2,
+        "action": {
+            "type": "redirect",
+            "redirect": {"extensionPath": "/src/stubs/ad_status.js"},
+        },
+        "condition": {
+            "urlFilter": "||static.doubleclick.net/instream/ad_status.js",
+            "initiatorDomains": ["youtube.com", "youtube-nocookie.com"],
+            "resourceTypes": ["script"],
+        },
+    })
+    rule_id += 1
+
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(json.dumps(rules, separators=(",", ":")), encoding="utf-8")
     print(f"Generated {OUT_FILE}: {len(rules)} rules covering {len(pruned)} base domains + {len(scoped_all)} scoped + {len(PATH_RULES)} path rules ({OUT_FILE.stat().st_size} bytes)")
