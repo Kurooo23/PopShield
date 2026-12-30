@@ -7,6 +7,8 @@
     enabled: true,
     blockTabs: true,
     blockOverlays: true,
+    blockNetwork: true,
+    blockMediaAds: true,
     singleTabMode: false,
     allowAuthPopups: true,
     theme: 'auto',
@@ -52,6 +54,8 @@
 
     optBlockTabs: document.getElementById('opt-block-tabs'),
     optBlockOverlays: document.getElementById('opt-block-overlays'),
+    optBlockNetwork: document.getElementById('opt-block-network'),
+    optBlockMediaAds: document.getElementById('opt-block-media-ads'),
     optSingleTab: document.getElementById('opt-single-tab'),
     optAllowAuth: document.getElementById('opt-allow-auth'),
 
@@ -285,11 +289,15 @@
 
     els.optBlockTabs.checked = Boolean(state.blockTabs);
     els.optBlockOverlays.checked = Boolean(state.blockOverlays);
+    els.optBlockNetwork.checked = state.blockNetwork !== false;
+    els.optBlockMediaAds.checked = state.blockMediaAds !== false;
     els.optSingleTab.checked = Boolean(state.singleTabMode);
     els.optAllowAuth.checked = Boolean(state.allowAuthPopups);
 
     els.optBlockTabs.disabled = !enabled;
     els.optBlockOverlays.disabled = !enabled;
+    els.optBlockNetwork.disabled = !enabled;
+    els.optBlockMediaAds.disabled = !enabled;
     els.optSingleTab.disabled = !enabled;
     els.optAllowAuth.disabled = !enabled;
 
@@ -523,6 +531,8 @@
 
   bindSwitch(els.optBlockTabs, 'blockTabs');
   bindSwitch(els.optBlockOverlays, 'blockOverlays');
+  bindSwitch(els.optBlockNetwork, 'blockNetwork');
+  bindSwitch(els.optBlockMediaAds, 'blockMediaAds');
   bindSwitch(els.optSingleTab, 'singleTabMode');
   bindSwitch(els.optAllowAuth, 'allowAuthPopups');
 

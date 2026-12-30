@@ -12,11 +12,92 @@
     enabled: true,
     blockTabs: true,
     blockOverlays: true,
+    blockMediaAds: true,
     singleTabMode: false,
     allowAuthPopups: true,
     whitelist: [],
     customSelectors: {}
   };
+
+  const isYouTubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/i.test(hostname);
+  const isSpotifyHost = hostname === 'open.spotify.com' || hostname.endsWith('.spotify.com');
+  const isRedditHost = /(^|\.)reddit\.com$/i.test(hostname);
+  const isXHost = /(^|\.)(x\.com|twitter\.com)$/i.test(hostname);
+  const isFacebookHost = /(^|\.)facebook\.com$/i.test(hostname);
+  const isInstagramHost = /(^|\.)instagram\.com$/i.test(hostname);
+  const isLinkedInHost = /(^|\.)linkedin\.com$/i.test(hostname);
+  const SPONSORED_LABEL_RE = /^(ad|ads|promoted|sponsored|iklan|bersponsor|dipromosikan)$/i;
+
+  const GENERIC_COSMETIC_CSS = [
+    '[data-ps-sponsored="1"]',
+    'ins.adsbygoogle',
+    '.adsbygoogle',
+    'div[id^="google_ads_iframe"]',
+    'div[id^="div-gpt-ad"]',
+    'iframe[id^="google_ads_"]',
+    'iframe[src*="doubleclick.net"]',
+    'iframe[src*="googlesyndication.com"]',
+    'amp-ad',
+    'amp-embed[type="taboola"]',
+    '.taboola-widget',
+    '#taboola-below-article-thumbnails',
+    '.OUTBRAIN',
+    '[data-widget-id^="outbrain"]',
+    '[id^="mgid-"]',
+    '.mgbox',
+    '.mgid-widget',
+    '[data-ad-unit]',
+    '[data-google-query-id]',
+    'a[href*="popads.net"]',
+    'a[href*="exoclick.com"]'
+  ].join(',\n');
+
+  const YOUTUBE_COSMETIC_CSS = [
+    'ytd-ad-slot-renderer',
+    'ytd-in-feed-ad-layout-renderer',
+    'ytd-banner-promo-renderer',
+    'ytd-statement-banner-renderer',
+    'ytd-promoted-sparkles-web-renderer',
+    'ytd-promoted-sparkles-text-search-renderer',
+    'ytd-promoted-video-renderer',
+    'ytd-compact-promoted-video-renderer',
+    'ytd-display-ad-renderer',
+    'ytd-action-companion-ad-renderer',
+    'ytd-brand-video-shelf-renderer',
+    'ytd-player-legacy-desktop-watch-ads-renderer',
+    'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
+    'ytd-enforcement-message-view-model',
+    '#masthead-ad',
+    '#player-ads',
+    '.ytp-ad-overlay-container',
+    '.ytp-ad-message-container',
+    'ytm-promoted-sparkles-web-renderer',
+    'ytm-promoted-video-renderer',
+    'ytm-companion-slot',
+    'ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)',
+    'ytd-rich-section-renderer:has(> #content > ytd-statement-banner-renderer)'
+  ].join(',\n');
+
+  const SPOTIFY_COSMETIC_CSS = [
+    '[data-testid="ad-slot"]',
+    '[data-testid="leaderboard-ad"]',
+    '[data-testid="billboard-ad"]',
+    '[data-testid="hpto-parent-container"]',
+    '[data-testid="in-stream-ad"]',
+    '[aria-label="Advertisement"]',
+    '[aria-label="Iklan"]',
+    '.ad-slot'
+  ].join(',\n');
+
+  const REDDIT_COSMETIC_CSS = [
+    'shreddit-ad-post',
+    'shreddit-comments-page-ad',
+    'shreddit-dynamic-ad-link',
+    '.promotedlink',
+    '[data-promoted="true"]',
+    '[data-before-content="advertisement"]',
+    'faceplate-tracker[source="ad"]'
+  ].join(',\n');
 
   let settings = { ...DEFAULT_SETTINGS };
   let lastIntentionalUiTime = 0;
@@ -43,11 +124,16 @@
     return Boolean(settings.enabled) && !isWhitelistedHost(hostname, settings.whitelist);
   }
 
+  function isMediaAdsActive() {
+    return isProtectionActive() && settings.blockMediaAds !== false;
+  }
+
   function syncConfigToMainWorld() {
     const active = isProtectionActive();
     const payload = {
       active,
       blockTabs: active && Boolean(settings.blockTabs),
+      blockMediaAds: active && settings.blockMediaAds !== false,
       singleTabMode: active && Boolean(settings.singleTabMode),
       allowAuthPopups: Boolean(settings.allowAuthPopups)
     };
@@ -55,19 +141,122 @@
       document.documentElement.dataset.psConfig = JSON.stringify(payload);
     }
     window.dispatchEvent(new CustomEvent('popShield:config', { detail: payload }));
+    syncCosmeticStyles();
   }
 
-  function injectMainWorldScript() {
-    if (window.__popShieldMainInstalled) return;
+  function buildCosmeticCss() {
+    const selectors = [GENERIC_COSMETIC_CSS];
+    if (isYouTubeHost) selectors.push(YOUTUBE_COSMETIC_CSS);
+    if (isSpotifyHost) selectors.push(SPOTIFY_COSMETIC_CSS);
+    if (isRedditHost) selectors.push(REDDIT_COSMETIC_CSS);
+    return `${selectors.join(',\n')} { display: none !important; visibility: hidden !important; }`;
+  }
+
+  function syncCosmeticStyles() {
+    const existing = document.getElementById('popshield-cosmetic');
+    if (!isMediaAdsActive()) {
+      if (existing) existing.remove();
+      for (const el of document.querySelectorAll('[data-ps-sponsored="1"]')) {
+        el.removeAttribute('data-ps-sponsored');
+      }
+      return;
+    }
+    if (!existing && (document.head || document.documentElement)) {
+      const style = document.createElement('style');
+      style.id = 'popshield-cosmetic';
+      style.textContent = buildCosmeticCss();
+      (document.head || document.documentElement).appendChild(style);
+    }
+  }
+
+  function markSponsoredElement(el, reason) {
+    if (!el || el.getAttribute('data-ps-sponsored') === '1') return false;
+    el.setAttribute('data-ps-sponsored', '1');
+    reportBlocked('overlay', reason);
+    return true;
+  }
+
+  function hasExactSponsoredLeaf(container, excludeSelector) {
+    if (!container) return false;
+    const nodes = container.querySelectorAll('span, a, div');
+    let checked = 0;
+    for (const node of nodes) {
+      if (checked++ > 60) break;
+      if (node.childElementCount > 0) continue;
+      if (excludeSelector && node.closest(excludeSelector)) continue;
+      const text = (node.textContent || '').trim();
+      if (text.length > 0 && text.length <= 16 && SPONSORED_LABEL_RE.test(text)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function scanSponsoredFeedItems() {
+    if (!isMediaAdsActive() || !document.body) return;
+
+    if (isXHost) {
+      for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
+        if (hasExactSponsoredLeaf(article, '[data-testid="tweetText"], [data-testid="User-Name"]')) {
+          markSponsoredElement(article.closest('[data-testid="cellInnerDiv"]') || article, 'Postingan bersponsor X disembunyikan');
+        }
+      }
+      return;
+    }
+
+    if (isFacebookHost) {
+      for (const unit of document.querySelectorAll('[data-pagelet^="FeedUnit_"], [role="article"]')) {
+        const adLink = unit.querySelector('a[href*="/ads/about"], a[aria-label="Sponsored"], a[aria-label="Bersponsor"]');
+        if (adLink) {
+          markSponsoredElement(unit, 'Postingan bersponsor Facebook disembunyikan');
+          continue;
+        }
+        const header = unit.querySelector('h2, h3, h4')?.parentElement;
+        if (header && hasExactSponsoredLeaf(header, '[data-ad-preview="message"]')) {
+          markSponsoredElement(unit, 'Postingan bersponsor Facebook disembunyikan');
+        }
+      }
+      return;
+    }
+
+    if (isInstagramHost) {
+      for (const article of document.querySelectorAll('article')) {
+        const header = article.querySelector('header');
+        if (header && hasExactSponsoredLeaf(header, null)) {
+          markSponsoredElement(article, 'Postingan bersponsor Instagram disembunyikan');
+        }
+      }
+      return;
+    }
+
+    if (isLinkedInHost) {
+      for (const card of document.querySelectorAll('.feed-shared-update-v2, [data-urn^="urn:li:activity"]')) {
+        const sub = card.querySelector('.update-components-actor__sub-description, .feed-shared-actor__sub-description');
+        if (sub && hasExactSponsoredLeaf(sub, null)) {
+          markSponsoredElement(card, 'Postingan promosi LinkedIn disembunyikan');
+        }
+      }
+    }
+  }
+
+  function injectScriptFile(relPath, guardFlag) {
+    if (window[guardFlag]) return;
     try {
       const script = document.createElement('script');
-      script.src = api.runtime.getURL('src/inject-main.js');
+      script.src = api.runtime.getURL(relPath);
       script.async = false;
       script.onload = () => script.remove();
       script.onerror = () => script.remove();
       (document.head || document.documentElement).appendChild(script);
     } catch {
       // Fallback handled by background scripting.executeScript
+    }
+  }
+
+  function injectMainWorldScript() {
+    injectScriptFile('src/inject-main.js', '__popShieldMainInstalled');
+    if (isYouTubeHost || isSpotifyHost) {
+      injectScriptFile('src/media-shield.js', '__popShieldMediaInstalled');
     }
   }
 
@@ -374,7 +563,10 @@
 
   function scanAndDestroyOverlays() {
     scanScheduled = false;
-    if (!isProtectionActive() || !settings.blockOverlays || !document.body) return;
+    syncCosmeticStyles();
+    if (!isProtectionActive() || !document.body) return;
+    scanSponsoredFeedItems();
+    if (!settings.blockOverlays) return;
 
     let removedAny = applyCustomSelectors();
 
@@ -423,7 +615,7 @@
 
   // Observe DOM additions & scroll-lock mutations
   const observer = new MutationObserver((mutations) => {
-    if (!isProtectionActive() || !settings.blockOverlays) return;
+    if (!isProtectionActive() || (!settings.blockOverlays && !isMediaAdsActive())) return;
     let shouldScan = false;
     for (const m of mutations) {
       if (m.type === 'childList' && m.addedNodes.length > 0) {

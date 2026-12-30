@@ -34,6 +34,7 @@ function startTestServer() {
   <div id="annoying-modal" class="popup-modal" role="dialog" aria-modal="true">
     <p>Berlangganan Newsletter Sekarang!</p>
   </div>
+  <ins id="cosmetic-ad-slot" class="adsbygoogle" style="display:block;width:300px;height:250px;">Iklan</ins>
   <script>
     window.__openResult = null;
     document.getElementById('open-btn').addEventListener('click', () => {
@@ -163,6 +164,8 @@ async function run() {
         const modalGone = !document.getElementById('annoying-modal');
         const backdropGone = !document.getElementById('dark-backdrop');
         const shieldGone = !document.getElementById('clickjack-shield');
+        const adEl = document.getElementById('cosmetic-ad-slot');
+        const cosmeticAdHidden = Boolean(adEl && getComputedStyle(adEl).display === 'none');
         const bodyOverflow = getComputedStyle(document.body).overflow;
         const winStub = window.open('https://popads.example/ad', '_blank');
         const windowOpenBlocked = Boolean(winStub && typeof winStub.close === 'function' && winStub.location.href.includes('popads.example'));
@@ -170,13 +173,13 @@ async function run() {
         detachedAnchor.href = 'https://popads.example/click';
         detachedAnchor.target = '_blank';
         detachedAnchor.click();
-        return { psCfg, mainLoaded: Boolean(window.__popShieldMainInstalled), modalGone, backdropGone, shieldGone, bodyOverflow, windowOpenBlocked };
+        return { psCfg, mainLoaded: Boolean(window.__popShieldMainInstalled), modalGone, backdropGone, shieldGone, cosmeticAdHidden, bodyOverflow, windowOpenBlocked };
       })()`
     });
 
     const pageVal = testPageCheck.result.value;
     results.push(`Test page blocker check: ${JSON.stringify(pageVal)}`);
-    if (!pageVal.modalGone || !pageVal.backdropGone || !pageVal.shieldGone || pageVal.bodyOverflow === 'hidden' || !pageVal.windowOpenBlocked) {
+    if (!pageVal.modalGone || !pageVal.backdropGone || !pageVal.shieldGone || !pageVal.cosmeticAdHidden || pageVal.bodyOverflow === 'hidden' || !pageVal.windowOpenBlocked) {
       throw new Error(`Blocker check failed: ${JSON.stringify(pageVal)}`);
     }
     pageCdp.close();
@@ -239,13 +242,27 @@ async function run() {
         log.push('master ' + afterPause + '->' + afterResume);
 
         // 4. Toggle protection checkboxes
+        const blockNetwork = document.getElementById('opt-block-network');
+        const initialNet = blockNetwork.checked;
+        blockNetwork.click();
+        await wait(100);
+        const toggledNet = blockNetwork.checked;
+        blockNetwork.click();
+        await wait(100);
+        const blockMediaAds = document.getElementById('opt-block-media-ads');
+        const initialMedia = blockMediaAds.checked;
+        blockMediaAds.click();
+        await wait(100);
+        const toggledMedia = blockMediaAds.checked;
+        blockMediaAds.click();
+        await wait(100);
         const singleTab = document.getElementById('opt-single-tab');
         singleTab.click();
         await wait(100);
         const singleTabChecked = singleTab.checked;
         singleTab.click();
         await wait(100);
-        log.push('singleTab toggled=' + singleTabChecked);
+        log.push('blockNetwork=' + initialNet + '->' + toggledNet + ', blockMediaAds=' + initialMedia + '->' + toggledMedia + ', singleTab toggled=' + singleTabChecked);
 
         // 5. Switch to Rules & History tab
         const rulesTab = document.getElementById('tab-rules');

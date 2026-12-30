@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-COMMON_DIRS = ["icons", "popup", "src"]
+COMMON_DIRS = ["icons", "popup", "rules", "src"]
 
 
 def validate_manifest(manifest_path: Path, build_dir: Path) -> None:
@@ -30,6 +30,10 @@ def validate_manifest(manifest_path: Path, build_dir: Path) -> None:
     for war in data.get("web_accessible_resources", []):
         for res in war.get("resources", []):
             required_paths.append(res)
+    for rr in data.get("declarative_net_request", {}).get("rule_resources", []):
+        path = rr.get("path")
+        if path:
+            required_paths.append(path)
 
     for rel in required_paths:
         target = build_dir / rel

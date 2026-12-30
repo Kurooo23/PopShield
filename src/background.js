@@ -7,6 +7,8 @@
     enabled: true,
     blockTabs: true,
     blockOverlays: true,
+    blockNetwork: true,
+    blockMediaAds: true,
     singleTabMode: false,
     allowAuthPopups: true,
     theme: 'auto',
@@ -19,6 +21,25 @@
     },
     recentLogs: []
   };
+
+  const NETWORK_RULESET_ID = 'network_block';
+  const SUBRESOURCE_TYPES = [
+    'sub_frame',
+    'stylesheet',
+    'script',
+    'image',
+    'font',
+    'object',
+    'xmlhttprequest',
+    'ping',
+    'csp_report',
+    'media',
+    'websocket',
+    'other'
+  ];
+  const WHITELIST_RULE_ID_BASE = 1;
+  const ALLOW_ONCE_RULE_ID_BASE = 100000;
+  let dnrSyncQueue = Promise.resolve();
 
   const AUTH_URL_RE = /^https:\/\/(accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|github\.com\/login|auth0\.com|.*\.auth0\.com|checkout\.stripe\.com|www\.paypal\.com\/checkout|app\.sandbox\.paypal\.com|app\.midtrans\.com|checkout\.xendit\.co)/i;
   const AD_URL_RE = /(popads|popcash|propellerads|adsterra|exoclick|juicyads|onclickads|doubleclick\.net|googlesyndication|adnxs\.com|taboola|outbrain|mgid\.com|trafficjunky|hilltopads|monetag|\/afu\.php|clickadu)/i;
@@ -184,6 +205,84 @@
     }
   }
 
+  function dnrCall(fn, arg) {
+    return new Promise((resolve) => {
+      try {
+        const res = arg === undefined ? fn((v) => resolve(v)) : fn(arg, (v) => resolve(v));
+        if (res && typeof res.then === 'function') {
+          res.then((v) => resolve(v)).catch(() => resolve(undefined));
+        }
+      } catch {
+        resolve(undefined);
+      }
+    });
+  }
+
+  function syncNetworkRules(providedSettings) {
+    dnrSyncQueue = dnrSyncQueue.then(async () => {
+      const dnr = api.declarativeNetRequest;
+      if (!dnr) return;
+      const settings = providedSettings || await storageGet(DEFAULT_SETTINGS);
+      const shouldEnable = Boolean(settings.enabled) && settings.blockNetwork !== false;
+
+      if (dnr.updateEnabledRulesets) {
+        await dnrCall(dnr.updateEnabledRulesets.bind(dnr), shouldEnable
+          ? { enableRulesetIds: [NETWORK_RULESET_ID], disableRulesetIds: [] }
+          : { enableRulesetIds: [], disableRulesetIds: [NETWORK_RULESET_ID] });
+      }
+
+      if (dnr.getDynamicRules && dnr.updateDynamicRules) {
+        const existing = await dnrCall(dnr.getDynamicRules.bind(dnr)) || [];
+        const removeRuleIds = existing
+          .map((r) => r.id)
+          .filter((id) => typeof id === 'number' && id >= WHITELIST_RULE_ID_BASE && id < ALLOW_ONCE_RULE_ID_BASE);
+        const whitelist = Array.isArray(settings.whitelist) ? settings.whitelist : [];
+        const cleanHosts = [...new Set(
+          whitelist
+            .map((entry) => String(entry || '').trim().toLowerCase().replace(/^\.+|\.+$/g, ''))
+            .filter((h) => /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(h))
+        )].slice(0, 500);
+
+        const addRules = cleanHosts.map((host, idx) => ({
+          id: WHITELIST_RULE_ID_BASE + idx,
+          priority: 1000,
+          action: { type: 'allow' },
+          condition: {
+            initiatorDomains: [host],
+            resourceTypes: SUBRESOURCE_TYPES
+          }
+        }));
+
+        if (removeRuleIds.length > 0 || addRules.length > 0) {
+          await dnrCall(dnr.updateDynamicRules.bind(dnr), { removeRuleIds, addRules });
+        }
+      }
+    }).catch(() => {});
+    return dnrSyncQueue;
+  }
+
+  async function setAllowOnceNetworkRule(tabId, enable) {
+    const dnr = api.declarativeNetRequest;
+    if (!dnr?.updateSessionRules || typeof tabId !== 'number' || tabId < 0) return;
+    const ruleId = ALLOW_ONCE_RULE_ID_BASE + tabId;
+    if (enable) {
+      await dnrCall(dnr.updateSessionRules.bind(dnr), {
+        removeRuleIds: [ruleId],
+        addRules: [{
+          id: ruleId,
+          priority: 2000,
+          action: { type: 'allow' },
+          condition: {
+            tabIds: [tabId],
+            resourceTypes: SUBRESOURCE_TYPES
+          }
+        }]
+      });
+    } else {
+      await dnrCall(dnr.updateSessionRules.bind(dnr), { removeRuleIds: [ruleId] });
+    }
+  }
+
   async function evaluateNewTabPopup({ newTabId, openerTabId, targetUrl, isPopupWindow }) {
     if (typeof newTabId !== 'number' || typeof openerTabId !== 'number') return;
     if (newTabId === openerTabId) return;
@@ -251,18 +350,40 @@
 
   if (api.runtime?.onInstalled) {
     api.runtime.onInstalled.addListener(() => {
-      enqueueStorageUpdate((state) => state);
+      enqueueStorageUpdate((state) => state).then(() => syncNetworkRules());
     });
   }
 
+  if (api.runtime?.onStartup) {
+    api.runtime.onStartup.addListener(() => {
+      syncNetworkRules();
+    });
+  }
+
+  if (api.storage?.onChanged) {
+    api.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local') return;
+      if (changes.enabled || changes.blockNetwork || changes.whitelist) {
+        syncNetworkRules();
+      }
+    });
+  }
+
+  syncNetworkRules();
+
   // Fallback MAIN-world injection when page CSP blocks <script src="extension://...">
+  const MEDIA_HOST_RE = /(^|\.)(youtube\.com|youtube-nocookie\.com|spotify\.com)$/i;
   if (api.webNavigation?.onCommitted && api.scripting?.executeScript) {
     api.webNavigation.onCommitted.addListener((details) => {
       if (!details || !details.url || !/^https?:/i.test(details.url)) return;
+      const host = getHostname(details.url);
+      const files = MEDIA_HOST_RE.test(host)
+        ? ['src/inject-main.js', 'src/media-shield.js']
+        : ['src/inject-main.js'];
       try {
         const res = api.scripting.executeScript({
           target: { tabId: details.tabId, frameIds: [details.frameId] },
-          files: ['src/inject-main.js'],
+          files,
           world: 'MAIN',
           injectImmediately: true
         });
@@ -318,6 +439,7 @@
       tabBlockCounts.delete(tabId);
       intentByTabId.delete(tabId);
       allowOnceByTabId.delete(tabId);
+      setAllowOnceNetworkRule(tabId, false);
     });
   }
 
@@ -366,6 +488,8 @@
         const tabId = msg.tabId;
         if (typeof tabId === 'number') {
           allowOnceByTabId.set(tabId, Date.now() + 15000);
+          setAllowOnceNetworkRule(tabId, true);
+          setTimeout(() => setAllowOnceNetworkRule(tabId, false), 15000);
           try {
             const res = api.tabs.sendMessage(tabId, { type: 'ALLOW_ONCE' });
             if (res && typeof res.catch === 'function') res.catch(() => {});

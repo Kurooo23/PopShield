@@ -23,7 +23,8 @@
     "storage",
     "tabs",
     "scripting",
-    "webNavigation"
+    "webNavigation",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -41,8 +42,17 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/inject-main.js"],
+      "resources": ["src/inject-main.js", "src/media-shield.js"],
       "matches": ["<all_urls>"]
     }
-  ]
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "network_block",
+        "enabled": true,
+        "path": "rules/network-rules.json"
+      }
+    ]
+  }
 }
