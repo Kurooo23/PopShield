@@ -26,6 +26,16 @@
   const isFacebookHost = /(^|\.)facebook\.com$/i.test(hostname);
   const isInstagramHost = /(^|\.)instagram\.com$/i.test(hostname);
   const isLinkedInHost = /(^|\.)linkedin\.com$/i.test(hostname);
+  const isMajorAppHost = (
+    isYouTubeHost ||
+    isSpotifyHost ||
+    isRedditHost ||
+    isXHost ||
+    isFacebookHost ||
+    isInstagramHost ||
+    isLinkedInHost ||
+    /(^|\.)(google\.com|github\.com|microsoft\.com|apple\.com|discord\.com|notion\.so|figma\.com|slack\.com)$/i.test(hostname)
+  );
   const SPONSORED_LABEL_RE = /^(ad|ads|promoted|sponsored|iklan|bersponsor|dipromosikan)$/i;
 
   const GENERIC_COSMETIC_CSS = [
@@ -110,7 +120,6 @@
 
   const POPUP_SIGNAL_RE = /\b(popup|pop-up|pop_up|modal|overlay|backdrop|interstitial|adblock|anti-adblock|antiadblock|newsletter|subscribe|berlangganan|cookie|consent|gdpr|paywall|lightbox|fancybox|swal2?|mfp-wrap|onesignal|fc-ab-root|tp-modal|promo-modal|exit-intent|push-notification)\b/i;
   const SCROLL_LOCK_CLASS_RE = /^(modal-open|no-scroll|noscroll|overflow-hidden|swal2-shown|tp-modal-open|lock-scroll|disable-scroll|is-locked|body-lock)$/i;
-  const INTENTIONAL_UI_RE = /\b(login|log in|sign in|signin|masuk|daftar|register|signup|menu|nav|search|cari|filter|cart|keranjang|bag|checkout|bayar|settings|pengaturan|akun|account|profile|profil|share|bagikan|edit|upload|unggah|comment|komentar|reply|balas|delete|hapus|create|buat|add|tambah|download|unduh|info|detail|help|bantuan|preview|zoom)\b/i;
 
   function isWhitelistedHost(host, list) {
     if (!host || !Array.isArray(list)) return false;
@@ -346,20 +355,11 @@
     if (!target || target.nodeType !== 1) return;
     if (target.closest && target.closest('#popshield-zapper-banner')) return;
 
-    const control = target.closest ? target.closest('button, [role="button"], summary, input[type="submit"], a[href]') : null;
+    const control = target.closest ? target.closest('button, [role="button"], tp-yt-paper-button, summary, input[type="submit"], a[href]') : null;
     if (!control) return;
 
-    const label = [
-      control.textContent || '',
-      control.getAttribute('aria-label') || '',
-      control.id || '',
-      typeof control.className === 'string' ? control.className : ''
-    ].join(' ');
-
-    const insideNav = Boolean(control.closest('header, nav'));
-    if (insideNav || INTENTIONAL_UI_RE.test(label)) {
-      lastIntentionalUiTime = Date.now();
-    }
+    // Any trusted click on an interactive control protects menus/drawers/dialogs opened by it
+    lastIntentionalUiTime = Date.now();
   }, true);
 
   function isOwnZapperElement(el) {
@@ -375,6 +375,18 @@
     if (!el) return false;
     const tag = el.tagName;
     if (tag === 'HTML' || tag === 'BODY' || tag === 'MAIN' || tag === 'HEADER' || tag === 'NAV' || tag === 'ARTICLE') {
+      return true;
+    }
+    if (tag === 'YTD-POPUP-CONTAINER' || tag === 'TP-YT-IRON-OVERLAY-BACKDROP' || tag === 'YTD-REEL-PLAYER-OVERLAY-RENDERER' || tag === 'YTD-ENGAGEMENT-PANEL-SECTION-LIST-RENDERER') {
+      return true;
+    }
+    if (el.id === 'experiment-overlay' || el.id === 'movie_player' || el.id === 'shorts-container') {
+      return true;
+    }
+    if (el.getAttribute && (el.getAttribute('role') === 'menu' || el.getAttribute('role') === 'listbox')) {
+      return true;
+    }
+    if (el.closest && el.closest('ytd-reel-video-renderer, ytd-shorts, #movie_player')) {
       return true;
     }
     if (el.dataset && el.dataset.psKeep === '1') return true;
@@ -509,8 +521,8 @@
       return 'Clickjack shield transparan';
     }
 
-    // Respect dialogs opened directly by user clicking login/menu/settings
-    const userJustClickedControl = Date.now() - lastIntentionalUiTime < 1500;
+    // Respect dialogs/drawers opened directly by user clicking a real button/control
+    const userJustClickedControl = Date.now() - lastIntentionalUiTime < 4000;
     if (userJustClickedControl && (isDialog || isAriaModal || matchesPopupToken)) {
       el.dataset.psKeep = '1';
       return null;
@@ -567,9 +579,28 @@
     syncCosmeticStyles();
     if (!isProtectionActive() || !document.body) return;
     scanSponsoredFeedItems();
-    if (!settings.blockOverlays) return;
 
     let removedAny = applyCustomSelectors();
+
+    // On major web apps (YouTube, Shorts, Spotify, Reddit, X, FB, IG, etc.), avoid aggressive
+    // generic overlay deletion and scroll unlocking so app UI (titles, channel, likes, comments,
+    // menus, Share dialogs, and "See more" drawers) never breaks. Only target explicit anti-adblock cards.
+    if (isMajorAppHost) {
+      if (isYouTubeHost && isMediaAdsActive()) {
+        for (const enforcement of document.querySelectorAll('ytd-enforcement-message-view-model')) {
+          const dialog = enforcement.closest('tp-yt-paper-dialog') || enforcement;
+          if (removeElementSafely(dialog, 'Pop-up anti-adblock YouTube dihapus')) {
+            removedAny = true;
+          }
+        }
+        if (removedAny) {
+          unlockPageScroll(true);
+        }
+      }
+      return;
+    }
+
+    if (!settings.blockOverlays) return;
 
     const candidates = new Set();
     for (const child of document.body.children) {

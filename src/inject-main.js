@@ -6,6 +6,7 @@
 
   const AUTH_URL_RE = /^https:\/\/(accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|github\.com\/login|auth0\.com|.*\.auth0\.com|checkout\.stripe\.com|www\.paypal\.com\/checkout|app\.sandbox\.paypal\.com|app\.midtrans\.com|checkout\.xendit\.co)/i;
   const AD_URL_RE = /(popads|popcash|propellerads|adsterra|exoclick|juicyads|onclickads|doubleclick\.net|googlesyndication|adnxs\.com|taboola|outbrain|mgid\.com|trafficjunky|hilltopads|monetag|enrtx\.com|enleensitcom|\/afu\.php|clickadu|[?&]type=pop(&|$)|[?&]pop_fires=)/i;
+  const isMajorAppHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|spotify\.com|reddit\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|linkedin\.com|google\.com|github\.com|microsoft\.com|apple\.com|discord\.com|notion\.so|figma\.com|slack\.com)$/i.test(window.location.hostname || '');
 
   const nativeOpen = window.open.bind(window);
   const nativeAnchorClick = HTMLAnchorElement.prototype.click;
@@ -191,7 +192,7 @@
       return;
     }
 
-    if (cfg.blockTabs && isTransparentShield(target)) {
+    if (!isMajorAppHost && cfg.blockTabs && isTransparentShield(target)) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -303,11 +304,11 @@
       const href = this.getAttribute('href') || '';
       const resolved = resolveUrl(href);
       const isDownload = this.hasAttribute('download') || resolved.startsWith('blob:') || resolved.startsWith('data:');
-      const opensNew = this.target === '_blank' || this.target === '_new' || !this.isConnected;
+      const isNoopUrl = !resolved || resolved === 'about:blank' || resolved.startsWith('javascript:');
       const isRecentSameAnchor = lastTrustedAnchorEl === this && (Date.now() - lastTrustedAnchorTime < 800);
-      const crossOriginScripted = isCrossOrigin(resolved) && !isRecentSameAnchor && !isDownload;
+      const crossOriginScripted = !isNoopUrl && isCrossOrigin(resolved) && !isRecentSameAnchor && !isDownload;
 
-      if ((opensNew || crossOriginScripted || isSuspiciousAdUrl(resolved)) && !isRecentSameAnchor && !isDownload) {
+      if (!isNoopUrl && (isSuspiciousAdUrl(resolved) || crossOriginScripted) && !isRecentSameAnchor && !isDownload) {
         if (Date.now() < allowOnceUntil) {
           allowOnceUntil = 0;
           return nativeAnchorClick.call(this);
@@ -365,7 +366,7 @@
       const matchesTrustedAnchor = (Date.now() - lastTrustedAnchorTime < 1500) && lastTrustedAnchorHref === destUrl;
       const matchesTrustedForm = (Date.now() - lastTrustedFormTime < 1500) && lastTrustedFormAction === destUrl;
 
-      if (isSuspiciousAdUrl(destUrl) || (crossOrigin && !matchesTrustedAnchor && !matchesTrustedForm && (!event.userInitiated || recentPopupBlocked))) {
+      if (isSuspiciousAdUrl(destUrl) || (!isMajorAppHost && crossOrigin && !matchesTrustedAnchor && !matchesTrustedForm && (!event.userInitiated || recentPopupBlocked))) {
         event.preventDefault();
         markBlockedNow('tab', `Redirect paksa diblokir: ${destUrl}`);
       }

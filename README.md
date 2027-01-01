@@ -1,11 +1,11 @@
 # PopShield
 
-![Version](https://img.shields.io/badge/version-1.1.2-B91C1C)
+![Version](https://img.shields.io/badge/version-1.1.3-B91C1C)
 ![Manifest](https://img.shields.io/badge/manifest-v3-2563EB)
 ![Platform](https://img.shields.io/badge/browser-Chromium%20%7C%20Firefox%20%7C%20Safari-16A34A)
 ![License](https://img.shields.io/badge/license-MIT-0EA5E9)
 
-**Versi Saat Ini:** `v1.1.2`
+**Versi Saat Ini:** `v1.1.3`
 
 **PopShield** adalah ekstensi browser Manifest V3 lintas platform untuk memblokir iklan jaringan, pelacak, telemetri, iklan media/feed, pop-up tab, redirect iklan (`window.open`, klik bayangan / clickjacking, pop-under), overlay modal, dan pengunci scroll halaman secara otomatis di desktop maupun perangkat mobile.
 
@@ -24,6 +24,7 @@
 
 | Versi | Tanggal | Ringkasan |
 | --- | --- | --- |
+| **v1.1.3** | 2027-01-01 | Perbaikan false positive di YouTube Shorts & web app besar: menonaktifkan penghapusan overlay/clickjack generik dan scroll-unlock agresif pada platform utama (YouTube, Spotify, Reddit, X, Facebook, Instagram, LinkedIn, Google, GitHub, dll.), melindungi `ytd-popup-container`, `tp-yt-iron-overlay-backdrop`, `ytd-reel-player-overlay-renderer`, `#experiment-overlay`, menu & dialog *Share*/*Lihat selengkapnya*, serta berhenti memblokir klik tautan internal `about:blank` / `javascript:` / same-origin. |
 | **v1.1.2** | 2026-12-30 | Mengatasi iklan YouTube yang masih muncul/tertahan pada tombol *Lewati*: stub lokal `src/stubs/ad_status.js` (`google_ad_status = 1`), netralisasi fetch `ad_break` (HTTP 200 `{}`), pruning array `get_watch` & wrapper `playerResponse`/`response`, deteksi `getAdState() === 1`, serta pemulihan otomatis satu kali `loadVideoById` bila tombol *Lewati* ditahan oleh cek `isTrusted`. |
 | **v1.1.1** | 2026-12-30 | Perbaikan YouTube ad blocking: injeksi sinkron `world: "MAIN"` di `document_start`, dukungan XHR `/youtubei/v1/` pruning, deteksi tombol *Lewati*/*Skip* UI terbaru beserta klik penuh & overlay iklan statis, serta blokir path `google.com/pagead/` dan `google.co.id/pagead/`. |
 | **v1.1.0** | 2026-12-30 | Menambahkan pemblokir jaringan MV3 (`declarativeNetRequest`, 3.715+ domain, skor 100% di `superadblocktest.com`), scriptlet `media-shield.js` untuk YouTube & Spotify Web, filter kosmetik & deteksi postingan bersponsor, serta toggle terpisah di popup. |
